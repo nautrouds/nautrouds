@@ -192,7 +192,6 @@ func (r *Registry) moveToUnhealthyUnsafe(serviceName, nodePath string) {
 		if len(ss.nodes) == 0 {
 			delete(r.services, serviceName)
 		}
-		metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(float64(len(ss.nodes)))
 	}
 
 	us, ok := r.unhealthy[serviceName]
@@ -201,6 +200,26 @@ func (r *Registry) moveToUnhealthyUnsafe(serviceName, nodePath string) {
 		r.unhealthy[serviceName] = us
 	}
 	us.add(nodePath)
+	r.syncNodeMetricsUnsafe(serviceName)
+}
+
+func (r *Registry) syncNodeMetricsUnsafe(serviceName string) {
+	healthyCount, unhealthyCount := 0, 0
+	if ss, ok := r.services[serviceName]; ok {
+		healthyCount = len(ss.nodes)
+	}
+	if us, ok := r.unhealthy[serviceName]; ok {
+		unhealthyCount = len(us.nodes)
+	}
+
+	if healthyCount == 0 && unhealthyCount == 0 {
+		metrics.Global.ServiceNodesActive.DeleteLabelValues(serviceName)
+		metrics.Global.ServiceNodesUnhealthy.DeleteLabelValues(serviceName)
+		return
+	}
+
+	metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(float64(healthyCount))
+	metrics.Global.ServiceNodesUnhealthy.WithLabelValues(serviceName).Set(float64(unhealthyCount))
 }
 
 func (r *Registry) NodeCount(serviceName string) int {
@@ -307,7 +326,7 @@ func (r *Registry) ApplyFullScan(baseDir string, byService map[string]map[string
 		} else {
 			delete(r.services, svcName)
 		}
-		metrics.Global.ServiceNodesActive.WithLabelValues(svcName).Set(float64(len(nodes)))
+		r.syncNodeMetricsUnsafe(svcName)
 	}
 
 	return nil
@@ -345,7 +364,7 @@ func (r *Registry) ApplyServiceScan(baseDir string, serviceName string, discover
 	// 2. Identify and add new nodes
 	if len(discovered) == 0 {
 		delete(r.services, serviceName)
-		metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(0)
+		r.syncNodeMetricsUnsafe(serviceName)
 		return nil
 	}
 
@@ -380,7 +399,7 @@ func (r *Registry) ApplyServiceScan(baseDir string, serviceName string, discover
 	} else {
 		delete(r.services, serviceName)
 	}
-	metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(float64(len(discovered)))
+	r.syncNodeMetricsUnsafe(serviceName)
 
 	return nil
 }
@@ -404,11 +423,11 @@ func (r *Registry) removeNodeUnsafe(nodePath string, shouldDeleteFile bool) {
 		if ss.remove(nodePath) {
 			rebuildLoadBalancer(ss, r.nodeMap)
 		}
-		metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(float64(len(ss.nodes)))
 		if len(ss.nodes) == 0 {
 			delete(r.services, serviceName)
 		}
 	}
+	r.syncNodeMetricsUnsafe(serviceName)
 
 	if shouldDeleteFile {
 		go os.Remove(nodePath)
@@ -478,7 +497,7 @@ func (r *Registry) promoteToHealthyUnsafe(serviceName, nodePath string) {
 		rebuildLoadBalancer(ss, r.nodeMap)
 	}
 
-	metrics.Global.ServiceNodesActive.WithLabelValues(serviceName).Set(float64(len(ss.nodes)))
+	r.syncNodeMetricsUnsafe(serviceName)
 }
 
 func (r *Registry) setStrategy(serviceName string, s loadbalance.Strategy) {
@@ -509,4 +528,5 @@ func (r *Registry) removeFromUnhealthyUnsafe(serviceName, nodePath string) {
 			delete(r.unhealthy, serviceName)
 		}
 	}
+	r.syncNodeMetricsUnsafe(serviceName)
 }

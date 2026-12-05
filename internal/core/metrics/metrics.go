@@ -31,8 +31,9 @@ type Registry struct {
 	ResponseBytesTotal *prometheus.CounterVec
 
 	// Service registration and health
-	ServiceNodesActive   *prometheus.GaugeVec
-	NodeFailuresTotal    *prometheus.CounterVec
+	ServiceNodesActive    *prometheus.GaugeVec
+	ServiceNodesUnhealthy *prometheus.GaugeVec
+	NodeFailuresTotal     *prometheus.CounterVec
 	RegistryScanDuration prometheus.Histogram
 
 	// System and configuration
@@ -122,7 +123,12 @@ func NewRegistry() *Registry {
 
 		ServiceNodesActive: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "nautrouds_service_nodes_active",
-			Help: "Number of active UDS nodes per service",
+			Help: "Number of healthy UDS nodes receiving traffic per service",
+		}, []string{"service"}),
+
+		ServiceNodesUnhealthy: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "nautrouds_service_nodes_unhealthy",
+			Help: "Number of UDS nodes excluded from traffic pending reconnect per service",
 		}, []string{"service"}),
 
 		NodeFailuresTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -188,6 +194,7 @@ func NewRegistry() *Registry {
 		r.RequestBytesTotal,
 		r.ResponseBytesTotal,
 		r.ServiceNodesActive,
+		r.ServiceNodesUnhealthy,
 		r.NodeFailuresTotal,
 		r.RegistryScanDuration,
 		r.ConfigReloadDuration,

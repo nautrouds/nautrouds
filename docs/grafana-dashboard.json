@@ -390,7 +390,32 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -400,7 +425,8 @@
       },
       "id": 5,
       "options": {
-        "orientation": "auto",
+        "displayMode": "gradient",
+        "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -408,8 +434,7 @@
           "fields": "",
           "values": false
         },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true
+        "showUnfilled": true
       },
       "targets": [
         {
@@ -419,13 +444,26 @@
           },
           "editorMode": "code",
           "expr": "nautrouds_service_nodes_active",
-          "legendFormat": "{{service}}",
-          "range": true,
+          "instant": true,
+          "legendFormat": "{{service}} active",
+          "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "nautrouds_service_nodes_unhealthy",
+          "instant": true,
+          "legendFormat": "{{service}} unhealthy",
+          "range": false,
+          "refId": "B"
         }
       ],
-      "title": "Active Nodes (per Service)",
-      "type": "gauge"
+      "title": "Nodes (per Service)",
+      "type": "bargauge"
     },
     {
       "datasource": {

@@ -8,9 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"nautrouds/internal/core/metrics"
 	"nautrouds/internal/core/registry/forwarder"
 	"nautrouds/internal/core/registry/loadbalance"
 
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -113,6 +115,34 @@ func TestScan_WeightedRoundRobinDistribution(t *testing.T) {
 
 			assert.Equal(t, rounds, counts[light])
 			assert.Equal(t, rounds*3, counts[heavy])
+		})
+	}
+}
+
+func TestScan_NodeMetricsExcludeUnhealthy(t *testing.T) {
+	for _, tt := range scanCalls {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpDir, nodes := newServiceDir(t, "node-0.sock", "node-1.sock")
+			reg, err := NewRegistry()
+			require.NoError(t, err)
+			require.NoError(t, tt.apply(reg, tmpDir, nodes))
+
+			reg.mu.Lock()
+			reg.moveToUnhealthyUnsafe("svc", nodes[0])
+			reg.mu.Unlock()
+
+			require.NoError(t, tt.apply(reg, tmpDir, nodes))
+
+			var active, unhealthy dto.Metric
+			require.NoError(t, metrics.Global.ServiceNodesActive.WithLabelValues("svc").Write(&active))
+			require.NoError(t, metrics.Global.ServiceNodesUnhealthy.WithLabelValues("svc").Write(&unhealthy))
+			assert.EqualValues(t, 1, active.GetGauge().GetValue())
+			assert.EqualValues(t, 1, unhealthy.GetGauge().GetValue())
+
+			require.NoError(t, tt.apply(reg, tmpDir, nil))
+
+			assert.False(t, metrics.Global.ServiceNodesActive.DeleteLabelValues("svc"), "series must be deleted once the service has no nodes")
+			assert.False(t, metrics.Global.ServiceNodesUnhealthy.DeleteLabelValues("svc"), "series must be deleted once the service has no nodes")
 		})
 	}
 }
