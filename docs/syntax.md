@@ -177,3 +177,6 @@ Endpoints served by the core itself, used in place of a service name.
 - `*` matches any segment, with backtracking.
 - Specific paths take priority over wildcards.
 - A path that matches but with the wrong method returns `405` or `404`, depending on the tree.
+- `ntuc` fails to compile when a limit is exceeded:
+  - At most 32 wildcards per route.
+  - At most 65,536 edges in the compiled tree, about 59,000 static routes or 21,000 routes with two `*` each.
