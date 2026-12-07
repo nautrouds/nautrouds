@@ -2,6 +2,7 @@ package rtree
 
 import (
 	"bytes"
+	"math"
 	"net/http"
 	"slices"
 )
@@ -25,6 +26,8 @@ const (
 )
 
 const MaxWildcardsPerRoute = 32
+
+const MaxEdges = math.MaxUint16 + 1
 
 var HTTPMethodMap = map[string]uint16{
 	http.MethodGet:     MethodGet,

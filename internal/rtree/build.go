@@ -316,8 +316,7 @@ func (t *RouteTree) flattenNode(e *buildEdge, inherited *graft, depth int32) Edg
 		if ownFallback != nil {
 			acceptEdges = append(acceptEdges, ownFallback.edge())
 		}
-		acceptEdgeOffset := uint16(len(t.EdgePool))
-		t.EdgePool = append(t.EdgePool, acceptEdges...)
+		acceptEdgeOffset := t.appendEdges(acceptEdges)
 		acceptID := uint32(len(t.NodePool))
 		t.NodePool = append(t.NodePool, RouteNode{
 			EdgeOffset:  acceptEdgeOffset,
@@ -356,8 +355,7 @@ func (t *RouteTree) flattenNode(e *buildEdge, inherited *graft, depth int32) Edg
 		edges = append(edges, ownFallback.edge())
 	}
 
-	edgeOffset := uint16(len(t.EdgePool))
-	t.EdgePool = append(t.EdgePool, edges...)
+	edgeOffset := t.appendEdges(edges)
 	edgeCount := uint16(len(edges))
 
 	var offset uint32
@@ -385,6 +383,17 @@ func (t *RouteTree) flattenNode(e *buildEdge, inherited *graft, depth int32) Edg
 		Offset:   offset,
 		End:      end,
 	}
+}
+
+func (t *RouteTree) appendEdges(edges []Edge) uint16 {
+	offset := len(t.EdgePool)
+	total := offset + len(edges)
+	if total > MaxEdges {
+		panic(fmt.Sprintf("[rtree] route tree has %d edges, exceeds the limit of %d", total, MaxEdges))
+	}
+
+	t.EdgePool = append(t.EdgePool, edges...)
+	return uint16(offset)
 }
 
 func parseMethods(methods string) uint16 {
